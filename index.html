@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>月相與農曆日期配對教具</title>
+    <style>
+        :root {
+            --wood-dark: #795548;
+            --wood-light: #efebe9;
+            --paper: #fdfbf7;
+            --accent: #5d4037;
+        }
+
+        body {
+            font-family: "PingFang TC", "Microsoft JhengHei", sans-serif;
+            background-color: #d7ccc8;
+            display: flex;
+            justify-content: center;
+            padding: 20px;
+            margin: 0;
+        }
+
+        #game-container {
+            background-color: var(--paper);
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            max-width: 800px;
+            width: 100%;
+            border: 8px solid var(--wood-dark);
+        }
+
+        h1 { text-align: center; color: var(--accent); margin-bottom: 10px; }
+        .instruction { text-align: center; color: #6d4c41; margin-bottom: 25px; font-size: 0.9em; }
+
+        /* 題目列樣式 */
+        .moon-row {
+            display: grid;
+            grid-template-columns: 40px 70px 1fr 1fr;
+            align-items: center;
+            background: var(--wood-light);
+            padding: 12px 15px;
+            border-radius: 12px;
+            margin-bottom: 10px;
+            gap: 15px;
+            border: 1px solid #bcaaa4;
+        }
+
+        .moon-circle {
+            width: 50px;
+            height: 50px;
+            background: #222;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border: 2px solid var(--accent);
+        }
+
+        .drop-box {
+            height: 45px;
+            border: 2px dashed var(--wood-dark);
+            border-radius: 8px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: #fff;
+            font-size: 0.9em;
+            color: #999;
+            transition: 0.3s;
+        }
+
+        .drop-box.over { background: #fff9c4; border-color: #fbc02d; }
+        .drop-box.correct { border-style: solid; background: #e8f5e9; color: #2e7d32; font-weight: bold; }
+
+        /* 選項標籤樣式 */
+        .options-section {
+            margin-top: 30px;
+            padding: 20px;
+            background: rgba(255,255,255,0.5);
+            border-radius: 15px;
+        }
+
+        .label-hint { font-size: 0.85em; color: var(--accent); font-weight: bold; margin-bottom: 8px; }
+
+        .tags-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .tag {
+            padding: 8px 15px;
+            background: var(--accent);
+            color: white;
+            border-radius: 6px;
+            cursor: grab;
+            user-select: none;
+            box-shadow: 2px 2px 5px rgba(0,0,0,0.2);
+            font-size: 0.9em;
+        }
+
+        .tag.hidden { display: none; }
+
+        #message { text-align: center; height: 30px; margin-top: 20px; font-weight: bold; color: #2e7d32; }
+
+        .btn-reset {
+            display: block;
+            margin: 0 auto;
+            background: var(--wood-dark);
+            color: white;
+            border: none;
+            padding: 10px 25px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        .btn-reset:hover { background: var(--accent); }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <h1>🌙 月相與農曆對照教具</h1>
+    <div class="instruction">操作方式：請將下方的「名稱」與「日期」標籤拖放到正確的月相格子中。</div>
+
+    <div id="board">
+        </div>
+
+    <div class="options-section">
+        <div class="label-hint">● 名稱標籤 (請拖拽)：</div>
+        <div id="name-tags" class="tags-container"></div>
+        
+        <div class="label-hint">● 日期標籤 (請拖拽)：</div>
+        <div id="date-tags" class="tags-container"></div>
+    </div>
+
+    <div id="message"></div>
+    <button class="btn-reset" onclick="initGame()">重新洗牌題目</button>
+</div>
+
+<script>
+    const moonData = [
+        { name: '上弦月', date: '農曆初八', type: 'right' },
+        { name: '下弦月', date: '農曆二十二', type: 'left' },
+        { name: '望月 (滿月)', date: '農曆十五', type: 'full' },
+        { name: '殘月', date: '農曆二十五', type: 'crescent-left' },
+        { name: '虧凸月', date: '農曆十九', type: 'gibbous-left' }
+    ];
+
+    function createMoonSVG(type) {
+        let svg = `<svg viewBox="0 0 100 100" width="40" height="40">`;
+        if(type === 'full') svg += `<circle cx="50" cy="50" r="45" fill="#FFF59D"/>`;
+        else if(type === 'right') svg += `<path d="M50,5 A45,45 0 0,1 50,95 L50,5" fill="#FFF59D"/>`;
+        else if(type === 'left') svg += `<path d="M50,5 A45,45 0 0,0 50,95 L50,5" fill="#FFF59D"/>`;
+        else if(type === 'crescent-left') svg += `<path d="M50,5 A45,45 0 0,0 50,95 A35,45 0 0,1 50,5" fill="#FFF59D"/>`;
+        else svg += `<path d="M50,5 A45,45 0 0,0 50,95 A45,45 0 0,1 50,5 M50,5 A18,45 0 0,0 50,95" fill="#FFF59D"/>`;
+        return svg + `</svg>`;
+    }
+
+    function initGame() {
+        const board = document.getElementById('board');
+        const nameContainer = document.getElementById('name-tags');
+        const dateContainer = document.getElementById('date-tags');
+        const msg = document.getElementById('message');
+        
+        board.innerHTML = '';
+        nameContainer.innerHTML = '';
+        dateContainer.innerHTML = '';
+        msg.innerText = '';
+
+        // 隨機打亂題目順序
+        const shuffledData = [...moonData].sort(() => Math.random() - 0.5);
+
+        shuffledData.forEach((item, index) => {
+            const row = document.createElement('div');
+            row.className = 'moon-row';
+            row.innerHTML = `
+                <div style="font-weight:bold; color:var(--accent)">(${index+1})</div>
+                <div class="moon-circle">${createMoonSVG(item.type)}</div>
+                <div class="drop-box" data-ans="${item.name}">放入名稱</div>
+                <div class="drop-box" data-ans="${item.date}">放入日期</div>
+            `;
+            board.appendChild(row);
+        });
+
+        // 產生名稱與日期標籤並打亂
+        const names = moonData.map(d => d.name).sort(() => Math.random() - 0.5);
+        const dates = moonData.map(d => d.date).sort(() => Math.random() - 0.5);
+
+        names.forEach(n => createTag(n, nameContainer));
+        dates.forEach(d => createTag(d, dateContainer));
+
+        setupDragAndDrop();
+    }
+
+    function createTag(text, container) {
+        const tag = document.createElement('div');
+        tag.className = 'tag';
+        tag.draggable = true;
+        tag.innerText = text;
+        tag.addEventListener('dragstart', (e) => {
+            e.dataTransfer.setData('text', text);
+        });
+        container.appendChild(tag);
+    }
+
+    function setupDragAndDrop() {
+        const boxes = document.querySelectorAll('.drop-box');
+        boxes.forEach(box => {
+            box.addEventListener('dragover', e => e.preventDefault());
+            box.addEventListener('dragenter', () => box.classList.add('over'));
+            box.addEventListener('dragleave', () => box.classList.remove('over'));
+            box.addEventListener('drop', e => {
+                e.preventDefault();
+                box.classList.remove('over');
+                const val = e.dataTransfer.getData('text');
+                const targetAns = box.getAttribute('data-ans');
+
+                if (val === targetAns) {
+                    box.innerText = '✓ ' + val;
+                    box.classList.add('correct');
+                    // 隱藏下方標籤
+                    const allTags = document.querySelectorAll('.tag');
+                    allTags.forEach(t => { if(t.innerText === val) t.classList.add('hidden'); });
+                    checkWin();
+                }
+            });
+        });
+    }
+
+    function checkWin() {
+        const correctBoxes = document.querySelectorAll('.drop-box.correct');
+        if (correctBoxes.length === moonData.length * 2) {
+            document.getElementById('message').innerText = '🌟 太棒了！你完美辨識了所有月相與日期！';
+        }
+    }
+
+    initGame();
+</script>
+
+</body>
+</html>
